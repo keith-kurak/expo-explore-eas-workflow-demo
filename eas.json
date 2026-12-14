@@ -6,7 +6,7 @@
   "build": {
     "explore": {
       "distribution": "internal",
-      "environment": "preview",
+      "environment": "explore",
       "ios": { "simulator": true },
       "android": { "buildType": "apk" }
     }

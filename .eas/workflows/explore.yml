@@ -1,0 +1,92 @@
+# Expo Explore visual review, run entirely in EAS Workflows.
+#
+# Comment "/explore" on a pull request. Explore builds the PR's base and head (reusing builds whose
+# native fingerprint matches), captures the screens the PR can affect on Expo Simulators, hosts the
+# before/after report on Expo Hosting, and this workflow posts the link back on the PR.
+#
+# Needs: a GitHub repository linked to the Expo project, Expo Simulators access, an `explore` build
+# profile with `ios.simulator: true`, and .expo-explore/config.yaml (`npx @expo/explore setup`).
+name: Expo Explore
+
+on:
+  pull_request_comment:
+    # Only people with write access to the repository can start a (billable) capture.
+    if: ${{ startsWith(github.event.comment.body, '/explore') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+
+# A newer "/explore" on the same PR replaces a capture that is still running.
+concurrency:
+  group: explore-pr-${{ github.event.pull_request.number }}
+  cancel_in_progress: true
+
+# Explore starts builds, a hosted repack workflow, simulator sessions and an Expo Hosting deployment.
+permissions:
+  account:
+    role: developer
+
+defaults:
+  tools:
+    node: 24.12.0 # Explore needs Node.js 24.12 or newer
+
+jobs:
+  started:
+    name: Acknowledge
+    type: github-comment
+    params:
+      payload: |
+        ### Expo Explore
+        ⏳ Capturing the screens this PR changes, before and after. This takes several minutes. [Follow the run](${{ workflow.url }}).
+
+  explore:
+    name: Capture before and after
+    environment: explore # same environment as the `explore` build profile; it must hold no secret variables
+    env:
+      EXPLORE_VERSION: 0.23.1 # pin an exact @expo/explore release
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      WORKFLOW_URL: ${{ workflow.url }}
+    outputs:
+      comment: ${{ steps.capture.outputs.comment }}
+    steps:
+      - uses: eas/checkout
+      - id: capture
+        name: Run Expo Explore
+        run: |
+          set -euo pipefail
+
+          # eas/checkout is a shallow clone, and its origin is already authorized by the Expo GitHub App.
+          # Fetch the PR's latest head and its base branch with full history, so Explore can find where it forked.
+          base_ref=${BASE_REF:-$(git ls-remote --symref origin HEAD | sed -nE 's#^ref: refs/heads/(.*)[[:space:]]+HEAD$#\1#p')}
+          unshallow=$([ "$(git rev-parse --is-shallow-repository)" = true ] && echo --unshallow || true)
+          git fetch --quiet --no-tags $unshallow origin \
+            "+refs/heads/$base_ref:refs/remotes/origin/$base_ref" "+refs/pull/$PR_NUMBER/head:refs/remotes/origin/pr-head"
+          head_sha=$(git rev-parse origin/pr-head)
+          base_sha=$(git merge-base "origin/$base_ref" "$head_sha")
+          git checkout --quiet --detach "$head_sha"
+          echo "Reviewing $head_sha against $base_sha (where it left $base_ref)"
+
+          # Build, capture and host the review. Explore ships its own eas-cli and uses the job's EXPO_TOKEN.
+          npx --yes "@expo/explore@$EXPLORE_VERSION" capture \
+            --base "$base_sha" --head "$head_sha" --upload --json --output /tmp/explore > /tmp/explore.json
+
+          node - <<'JS' > /tmp/comment.md
+          const fs = require("fs");
+          const result = JSON.parse(fs.readFileSync("/tmp/explore.json", "utf8"));
+          const short = sha => String(sha ?? "").slice(0, 7);
+          const lines = ["### Expo Explore"];
+          const total = result.reports.reduce((sum, r) => sum + (r.changes ?? 0), 0);
+          lines.push(total === 0 ? "No screen changes found." : `**${total} screen${total === 1 ? "" : "s"} changed.**`);
+          lines.push("", `**[Open the before/after report](${result.url})**`, "");
+          for (const r of result.reports) lines.push(`- ${r.label ?? r.target}${r.device ? ` (${r.device})` : ""}: ${r.changes ?? "?"} changed`);
+          for (const f of result.failures ?? []) lines.push(`- ⚠️ ${f.target}: ${f.code}: ${f.message}`);
+          lines.push("", `<sub>${short(result.head?.sha)} vs ${short(result.base?.sha)} · [workflow run](${process.env.WORKFLOW_URL}) · comment \`/explore\` to run again</sub>`);
+          process.stdout.write(lines.join("\n"));
+          JS
+          cat /tmp/comment.md
+          set-output comment "$(cat /tmp/comment.md)"
+
+  report:
+    name: Post the report
+    after: [explore]
+    type: github-comment
+    params:
+      payload: ${{ after.explore.outputs.comment || format('### Expo Explore\n❌ The capture did not finish. See [the workflow run]({0}) for the error, then comment `/explore` to retry.', workflow.url) }}

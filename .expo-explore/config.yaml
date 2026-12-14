@@ -18,3 +18,9 @@ capture:
   launch: screenshot
   reset: root-link
   unattributed: publish
+report:
+  preview:
+    hosting: eas
+    # Hosted reports go to this Expo Hosting project. It exists already, so CI never needs to create projects.
+    owner: keithco
+    project: explore-eas-workflow-demo-explore
