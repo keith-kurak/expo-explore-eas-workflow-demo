@@ -42,7 +42,7 @@ jobs:
     env:
       EXPLORE_VERSION: 0.23.1 # pin an exact @expo/explore release
       PR_NUMBER: ${{ github.event.pull_request.number }}
-      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      BASE_REF: ${{ github.event.pull_request.base.ref || '' }} # not in every comment event; empty means the default branch
       WORKFLOW_URL: ${{ workflow.url }}
     outputs:
       comment: ${{ steps.capture.outputs.comment }}
