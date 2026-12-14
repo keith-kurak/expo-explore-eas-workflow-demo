@@ -1,56 +1,78 @@
-# Welcome to your Expo app 👋
+# Expo Explore in EAS Workflows
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This repository shows [Expo Explore](https://github.com/expo/explore) visual reviews that run entirely in [EAS Workflows](https://docs.expo.dev/eas/workflows/get-started/). There is no GitHub Actions setup and there are no repository secrets.
 
-## Get started
+Comment `/explore` on a pull request. About 10 minutes later, the PR gets a comment with:
 
-1. Install dependencies
+- a link to the hosted before/after report of each screen the PR changes, and
+- an AI review of those changes from an [Agent Sessions](https://docs.expo.dev/preview/agent-sessions/introduction/) job (private beta).
 
-   ```bash
-   npm install
-   ```
+See [PR #1](https://github.com/keith-kurak/expo-explore-eas-workflow-demo/pull/1) for a real run.
 
-2. Start the app
+All of it is in one file: [`.eas/workflows/explore.yml`](.eas/workflows/explore.yml).
 
-   ```bash
-   npx expo start
-   ```
+## How it works
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+/explore comment (OWNER, MEMBER or COLLABORATOR)
+  │
+  ├─ started            github-comment   "Capturing…" with a link to the run
+  │
+  ├─ explore            custom job       fetch PR head + base branch, then
+  │                                      expo-explore capture --base <fork point> --head <PR head> --upload --json
+  │                                        · builds on EAS (reuses a build with the same native fingerprint)
+  │                                        · repacks the JS of each side in a hosted EAS workflow
+  │                                        · captures both sides on Expo Simulators
+  │                                        · hosts the report on Expo Hosting (token-gated link)
+  │
+  ├─ ai_review          type: agent      Claude Code reads the report's JSON API and the PR source in a sandbox,
+  │                                      then uploads review.md as a sandbox artifact
+  ├─ ai_review_result   custom job       downloads review.md
+  │
+  └─ report             github-comment   report link + AI review, or a failure note
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+The two comments are sticky. Each `/explore` updates them in place. A newer `/explore` on the same PR cancels a run that is still in progress.
 
-### Other setup steps
+## Set it up in your app
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. **Link the GitHub repository** to the Expo project (project settings → GitHub). The `pull_request_comment` trigger and the `github-comment` jobs need it.
+2. **Get Expo Simulators access** for the account that owns the project (`eas simulator:availability --json`).
+3. **Add a simulator build profile** to `eas.json`. Point it at an environment that has **no secret-visibility or file variables**, because Explore cannot repack a build that uses them:
 
-## Learn more
+   ```json
+   {
+     "build": {
+       "explore": {
+         "distribution": "internal",
+         "environment": "explore",
+         "ios": { "simulator": true },
+         "android": { "buildType": "apk" }
+       }
+     }
+   }
+   ```
 
-To learn more about developing your project with Expo, look at the following resources:
+   This demo uses a custom environment named `explore` (Enterprise and Production plans), because the account has secret variables in `development`, `preview` and `production`. If your `preview` environment has no secrets, you can use `preview`. Use the same environment for the `explore` job in the workflow.
+4. **Write the Explore config:** `npx @expo/explore setup --non-interactive --profile explore --mode deterministic --no-workflows`. Then run `npx @expo/explore doctor`. In this setup, ignore its GitHub Actions checks (step 6 and step 7).
+5. **Choose where reports are hosted.** Explore deploys reports to a separate Expo Hosting project. Create it once with your own login and give it a preview URL, so that CI never needs to create projects:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+   ```yaml
+   # .expo-explore/config.yaml
+   report:
+     preview:
+       hosting: eas
+       owner: your-account
+       project: your-app-explore
+   ```
 
-## Join the community
+   Then create `@your-account/your-app-explore` and set its preview URL in its hosting settings.
+6. **For the AI review**, connect Claude Code in the account's connection settings (Agent Sessions must be on for the account). To skip the AI review, delete the `ai_review` and `ai_review_result` jobs.
+7. Copy `.eas/workflows/explore.yml`, commit it to the default branch, open a PR, and comment `/explore`.
 
-Join our community of developers creating universal apps.
+## Notes
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Why the capture is not in the agent job.** An agent job has no shell. Its sandbox has no Expo credentials and runs Node.js 22. Explore needs an Expo token to build, start simulators and deploy, and it needs Node.js 24.12 or newer. So a custom job does the deterministic capture, and the agent does what a model is good at: it judges the changes.
+- **Costs.** Each run uses Expo Workflows minutes, two simulator sessions, and a build only when the native fingerprint changes. The AI review uses your Claude Code subscription.
+- **Security.** Only comments from people with write access start a run, and PRs from forks do not trigger runs. The capture builds and runs the PR's code, so it can read the job's `EXPO_TOKEN` (Developer role). The agent job uses a Runner-role token with a budget of 0 builds and 0 simulator minutes.
+- **Comment event data.** The `pull_request_comment` event does not include the PR's base branch. The job fetches `refs/pull/<n>/head` and uses the repository's default branch when the base is unknown.
