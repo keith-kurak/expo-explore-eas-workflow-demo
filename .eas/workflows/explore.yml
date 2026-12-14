@@ -69,10 +69,18 @@ jobs:
           set-output head_sha "$head_sha"
           echo "Reviewing $head_sha against $base_sha (where it left $base_ref)"
 
+          # Install the pinned release on its own; its npm-shrinkwrap.json pins every dependency. A fresh npm
+          # cache and a retry get past transient registry and cache-lock errors on the worker.
+          for attempt in 1 2 3; do
+            npm install --no-save --no-audit --no-fund --loglevel=error --prefix /tmp/explore-tools \
+              --cache /tmp/npm-cache-$attempt "@expo/explore@$EXPLORE_VERSION" && break
+            [ "$attempt" = 3 ] && exit 1 || sleep 10
+          done
+
           # Build, capture and host the review. Explore brings its own eas-cli and uses the job's EXPO_TOKEN.
           # It exits 1 when a target fails but still prints the other targets' results.
           status=0
-          npx --yes "@expo/explore@$EXPLORE_VERSION" capture \
+          /tmp/explore-tools/node_modules/.bin/expo-explore capture \
             --base "$base_sha" --head "$head_sha" --upload --json > /tmp/explore.json || status=$?
           cat /tmp/explore.json
 
