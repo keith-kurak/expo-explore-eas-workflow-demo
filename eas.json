@@ -1,0 +1,14 @@
+{
+  "cli": {
+    "version": ">= 18.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "explore": {
+      "distribution": "internal",
+      "environment": "preview",
+      "ios": { "simulator": true },
+      "android": { "buildType": "apk" }
+    }
+  }
+}

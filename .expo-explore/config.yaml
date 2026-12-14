@@ -1,0 +1,20 @@
+mode: deterministic
+app:
+  name: explore-eas-workflow-demo
+  platform: ios
+  bundleId: dev.expo.exploredemo
+  easProfile: explore
+  scheme: exploreeasworkflowdemo
+navigation:
+  provider: expo-router
+device:
+  name: iPhone 17
+exploration:
+  scope: changes
+capture:
+  maxMinutes: 30
+  maxActions: 500
+  appearance: auto
+  launch: screenshot
+  reset: root-link
+  unattributed: publish
