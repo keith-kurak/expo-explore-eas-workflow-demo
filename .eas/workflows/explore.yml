@@ -122,7 +122,7 @@ jobs:
 
         1. Create one LINUX sandbox (resourceClass MEDIUM, maxDurationMinutes 12) with projectArchive gitRef ${{ needs.explore.outputs.head_sha }}. Wait until it is RUNNING.
         2. In the sandbox, fetch the report link with curl. It explains the report's read-only JSON API. Use it to read every changed screen: its status, review description, visual verdict and mismatch, and its source files.
-        3. Read the source files of the changed screens in the sandbox, and `git log -1 --stat` for what the commit changed.
+        3. In the sandbox, read the source files that the report names for each changed screen (GET .../screens/{id}).
         4. Write review.md in the sandbox's working directory, in GitHub Markdown, at most 25 lines:
            - First line: "**AI review:** " and one sentence with your overall verdict.
            - Then one bullet for each changed screen: the route, "intended" or "possible regression", and why in one sentence. For a possible regression, name the source file to fix.
