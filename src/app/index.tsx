@@ -20,7 +20,7 @@ export default function TodayScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Trailmark
         </ThemedText>
-        <ThemedText type="subtitle">Good morning</ThemedText>
+        <ThemedText type="subtitle">Ready for a hike?</ThemedText>
       </View>
 
       <Link href={{ pathname: '/trails/[id]', params: { id: featured.id } }} asChild>
