@@ -39,7 +39,8 @@ All of it is in one file: [`.eas/workflows/explore.yml`](.eas/workflows/explore.
   │                                        · captures both sides on Expo Simulators
   │                                        · hosts the report on Expo Hosting (token-gated link)
   │
-  ├─ ai_review          type: agent      Claude Code reads the report's JSON API and the PR source in a sandbox,
+  ├─ ai_review          type: agent      Claude Code downloads the before/after screenshots into a sandbox and
+  │                                      looks at them, reads the PR description, commits and source,
   │                                      then uploads review.md as a sandbox artifact
   ├─ ai_review_result   custom job       downloads review.md
   │
