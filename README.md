@@ -7,7 +7,21 @@ Comment `/explore` on a pull request. About 10 minutes later, the PR gets a comm
 - a link to the hosted before/after report of each screen the PR changes, and
 - an AI review of those changes from an [Agent Sessions](https://docs.expo.dev/preview/agent-sessions/introduction/) job (private beta).
 
-See [PR #1](https://github.com/keith-kurak/expo-explore-eas-workflow-demo/pull/1) for a real run.
+See [PR #2](https://github.com/keith-kurak/expo-explore-eas-workflow-demo/pull/2) for a real run.
+
+## The demo app
+
+Trailmark is a small trail-guide app (Expo Router, native tabs). It has 4 tabs and a stack:
+
+| Route | Screen |
+| --- | --- |
+| `/` | Today: trail of the day, weekly stats, nearby trails |
+| `/trails` | Trails: difficulty filter and the full list |
+| `/trails/[id]` | Trail detail. Explore opens it with `id: cedar-falls` from `parameters` in `.expo-explore/config.yaml` |
+| `/saved` | Saved trails |
+| `/profile` | Profile and settings |
+
+The data is static and the app has no network images, so each capture is the same from run to run.
 
 All of it is in one file: [`.eas/workflows/explore.yml`](.eas/workflows/explore.yml).
 
