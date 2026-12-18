@@ -17,17 +17,17 @@ export function TrailCard({ trail }: { trail: Trail }) {
             <SymbolView name={trail.symbol} tintColor="#ffffff" size={24} />
           </View>
           <View style={styles.body}>
-            <ThemedText type="smallBold" numberOfLines={1}>
-              {trail.name}
-            </ThemedText>
+            <View style={styles.titleRow}>
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>
+                {trail.name}
+              </ThemedText>
+              <ThemedText type="smallBold">★ {trail.rating.toFixed(1)}</ThemedText>
+            </View>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {trail.region}
+              {trail.region} · {trail.distanceKm} km · {formatDuration(trail.durationMin)}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {trail.distanceKm} km · {formatDuration(trail.durationMin)}
-            </ThemedText>
+            <DifficultyBadge difficulty={trail.difficulty} />
           </View>
-          <DifficultyBadge difficulty={trail.difficulty} />
         </ThemedView>
       </Pressable>
     </Link>
@@ -51,7 +51,16 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    gap: Spacing.half,
+    gap: Spacing.one,
+    alignItems: 'flex-start',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    gap: Spacing.two,
+  },
+  name: {
+    flex: 1,
   },
   pressed: {
     opacity: 0.7,

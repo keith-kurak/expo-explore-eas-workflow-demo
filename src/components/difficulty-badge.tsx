@@ -10,10 +10,13 @@ const badgeColors: Record<Difficulty, string> = {
   Hard: '#B4532A',
 };
 
+/** A soft, tinted pill: the difficulty color at low opacity, with the label in the full color. */
 export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
+  const color = badgeColors[difficulty];
   return (
-    <View style={[styles.badge, { backgroundColor: badgeColors[difficulty] }]}>
-      <ThemedText type="smallBold" style={styles.label}>
+    <View style={[styles.badge, { backgroundColor: `${color}26` }]}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <ThemedText type="smallBold" style={[styles.label, { color }]}>
         {difficulty}
       </ThemedText>
     </View>
@@ -22,12 +25,19 @@ export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
 
 const styles = StyleSheet.create({
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
     borderRadius: Spacing.five,
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
   },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   label: {
-    color: '#ffffff',
     fontSize: 12,
     lineHeight: 16,
   },
